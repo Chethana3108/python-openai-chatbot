@@ -1,0 +1,13 @@
+version: "3.9"
+services:
+chatbot:
+build: .
+ports:
+- "8000:8000"
+environment:
+OPENAI_API_KEY: "your-openai-key-here"
+OPENAI_MODEL: "gpt-3.5-turbo"
+CHAT_DB: "/app/chat_history.db"
+volumes:
+- ./chat_history.db:/app/chat_history.db
+restart: unless-stopped

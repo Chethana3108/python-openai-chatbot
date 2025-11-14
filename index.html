@@ -1,0 +1,83 @@
+<!-- frontend/index.html -->
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Simple Chatbot</title>
+    <style>
+      body{font-family: Arial, Helvetica, sans-serif; max-width:720px;margin:20px auto}
+      #chat{border:1px solid #ddd;padding:12px;height:400px;overflow:auto}
+      .msg{margin:8px 0;padding:8px;border-radius:6px}
+      .user{background:#e6f7ff;text-align:right}
+      .bot{background:#f5f5f5}
+      #controls{display:flex;margin-top:10px}
+      #inp{flex:1;padding:8px;font-size:14px}
+      button{padding:8px 12px;margin-left:8px}
+    </style>
+  </head>
+  <body>
+    <h2>Simple Chatbot (OpenAI)</h2>
+
+    <label>Conversation ID: <input id="convId" value="default" /></label>
+    <div id="chat"></div>
+
+    <div id="controls">
+      <input id="inp" placeholder="Ask something..." />
+      <button id="send">Send</button>
+      <button id="clear">Clear</button>
+    </div>
+
+    <script>
+      const API_BASE = "http://localhost:8000"; // change if backend hosted elsewhere
+      const convEl = document.getElementById('convId');
+      const chatEl = document.getElementById('chat');
+      const inputEl = document.getElementById('inp');
+
+      function addMessage(role, text){
+        const d = document.createElement('div');
+        d.className = 'msg ' + (role === 'user' ? 'user' : 'bot');
+        d.textContent = text;
+        chatEl.appendChild(d);
+        chatEl.scrollTop = chatEl.scrollHeight;
+      }
+
+      async function loadHistory(){
+        const conv = convEl.value || 'default';
+        const res = await fetch(`${API_BASE}/history/${encodeURIComponent(conv)}`);
+        const data = await res.json();
+        chatEl.innerHTML = '';
+        data.forEach(m => addMessage(m.role, m.content));
+      }
+
+      document.getElementById('send').addEventListener('click', async ()=>{
+        const text = inputEl.value.trim();
+        if(!text) return;
+        const conv = convEl.value || 'default';
+        addMessage('user', text);
+        inputEl.value = '';
+        try{
+          const res = await fetch(API_BASE + '/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ conv_id: conv, content: text })
+          });
+          const j = await res.json();
+          if(j.reply) addMessage('assistant', j.reply);
+          else addMessage('assistant', 'No reply (error)');
+        }catch(err){
+          addMessage('assistant', 'Error: ' + err.message);
+        }
+      });
+
+      document.getElementById('clear').addEventListener('click', async ()=>{
+        const conv = convEl.value || 'default';
+        await fetch(API_BASE + '/clear/' + encodeURIComponent(conv), {method:'POST'});
+        chatEl.innerHTML = '';
+      });
+
+      // load initial history on page load
+      loadHistory();
+    </script>
+  </body>
+</html>
